@@ -1,0 +1,215 @@
+{
+  "scope": "community",
+  "name": "google-slides",
+  "version": "1.0.0",
+  "description": "Commands to create, read and edit Google Slides presentations using the Slides API",
+  "license": "MIT",
+  "tags": [
+    "google",
+    "slides",
+    "google-slides",
+    "presentations",
+    "cli"
+  ],
+  "dependencies": [
+    "community/google-auth",
+    "aux4/curl"
+  ],
+  "system": [
+    [
+      "test:jq --version",
+      "brew:jq",
+      "linux:jq"
+    ]
+  ],
+  "profiles": [
+    {
+      "name": "main",
+      "commands": [
+        {
+          "name": "google",
+          "execute": [
+            "profile:google"
+          ],
+          "help": {
+            "text": "Google commands"
+          }
+        }
+      ]
+    },
+    {
+      "name": "google",
+      "commands": [
+        {
+          "name": "slides",
+          "execute": [
+            "profile:google:slides"
+          ],
+          "help": {
+            "text": "Google Slides commands"
+          }
+        }
+      ]
+    },
+    {
+      "name": "google:slides",
+      "commands": [
+        {
+          "name": "services",
+          "private": true,
+          "execute": [
+            "echo '{\"name\":\"slides\",\"scope\":\"https://www.googleapis.com/auth/presentations\",\"readonlyScope\":\"https://www.googleapis.com/auth/presentations.readonly\",\"description\":\"Create, read and edit Google Slides presentations\"}'"
+          ],
+          "help": {
+            "text": "Output service metadata for auth resolution"
+          }
+        },
+        {
+          "name": "create",
+          "execute": [
+            "set:requestPath=/presentations",
+            "set:requestUrl=${apiUrl}${requestPath}",
+            "aux4 curl auth-request --provider google param(tokenFile) --method POST --header 'Content-Type: application/json' --url value(requestUrl) --body 'object(title)'"
+          ],
+          "help": {
+            "text": "Create a new presentation",
+            "variables": [
+              {
+                "name": "title",
+                "text": "Title of the new presentation"
+              },
+              {
+                "name": "tokenFile",
+                "text": "Where the Google OAuth token is stored",
+                "default": "${aux4HomeDir}/.oauth/google.json",
+                "env": "AUX4_GOOGLE_TOKEN_FILE"
+              },
+              {
+                "name": "apiUrl",
+                "text": "Google Slides API base URL",
+                "default": "https://slides.googleapis.com/v1",
+                "env": "SLIDES_API_URL",
+                "private": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "execute": [
+            "set:requestUrl=${apiUrl}/presentations/${presentationId}",
+            "aux4 curl auth-request --provider google param(tokenFile) --url value(requestUrl)"
+          ],
+          "help": {
+            "text": "Get the latest version of a presentation",
+            "variables": [
+              {
+                "name": "presentationId",
+                "text": "The presentation ID",
+                "arg": true
+              },
+              {
+                "name": "tokenFile",
+                "text": "Where the Google OAuth token is stored",
+                "default": "${aux4HomeDir}/.oauth/google.json",
+                "env": "AUX4_GOOGLE_TOKEN_FILE"
+              },
+              {
+                "name": "apiUrl",
+                "text": "Google Slides API base URL",
+                "default": "https://slides.googleapis.com/v1",
+                "env": "SLIDES_API_URL",
+                "private": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "pages",
+          "execute": [
+            "profile:google:slides:pages"
+          ],
+          "help": {
+            "text": "Presentation page commands"
+          }
+        },
+        {
+          "name": "batch-update",
+          "execute": [
+            "set:requests=json:${requests}",
+            "set:requestUrl=${apiUrl}/presentations/${presentationId}:batchUpdate",
+            "aux4 curl auth-request --provider google param(tokenFile) --method POST --header 'Content-Type: application/json' --url value(requestUrl) --body 'object(requests)'"
+          ],
+          "help": {
+            "text": "Apply one or more updates to a presentation",
+            "variables": [
+              {
+                "name": "presentationId",
+                "text": "The presentation ID",
+                "arg": true
+              },
+              {
+                "name": "requests",
+                "text": "JSON array of Slides API update requests",
+                "default": "[]",
+                "type": "json"
+              },
+              {
+                "name": "tokenFile",
+                "text": "Where the Google OAuth token is stored",
+                "default": "${aux4HomeDir}/.oauth/google.json",
+                "env": "AUX4_GOOGLE_TOKEN_FILE"
+              },
+              {
+                "name": "apiUrl",
+                "text": "Google Slides API base URL",
+                "default": "https://slides.googleapis.com/v1",
+                "env": "SLIDES_API_URL",
+                "private": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "google:slides:pages",
+      "commands": [
+        {
+          "name": "get",
+          "execute": [
+            "set:requestUrl=${apiUrl}/presentations/${presentationId}/pages/${pageObjectId}",
+            "aux4 curl auth-request --provider google param(tokenFile) --url value(requestUrl)"
+          ],
+          "help": {
+            "text": "Get a single page (slide) of a presentation",
+            "variables": [
+              {
+                "name": "presentationId",
+                "text": "The presentation ID",
+                "arg": true
+              },
+              {
+                "name": "pageObjectId",
+                "text": "The object ID of the page to retrieve"
+              },
+              {
+                "name": "tokenFile",
+                "text": "Where the Google OAuth token is stored",
+                "default": "${aux4HomeDir}/.oauth/google.json",
+                "env": "AUX4_GOOGLE_TOKEN_FILE"
+              },
+              {
+                "name": "apiUrl",
+                "text": "Google Slides API base URL",
+                "default": "https://slides.googleapis.com/v1",
+                "env": "SLIDES_API_URL",
+                "private": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
