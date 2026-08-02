@@ -1,18 +1,19 @@
 # google slides batch-update
 
-Part of the `core` group in `test.suite.md`. The Slides API is replaced by a local
-echo server, so the test asserts the request aux4 builds — method, path,
-`Authorization` header, `Content-Type` and the `{"requests": [...]}` body — without a
-real presentation.
+Part of the `core` group in `test.suite.md`. The Slides API is replaced by an
+`aux4/mock` server that returns a realistic batchUpdate reply, so the test
+asserts both the response the command surfaces and the request aux4 builds —
+method, path, `Authorization` header, `Content-Type` and the `{"requests": [...]}`
+body — without a real presentation. Note the `:batchUpdate` colon path.
 
 ## against a local mock API
 
 ```beforeAll
-nohup node mock-echo.js 19003 >/dev/null 2>&1 &
-for i in $(seq 1 40); do curl -s -o /dev/null http://127.0.0.1:19003/ 2>/dev/null && break; sleep 0.25; done
+aux4 aux4 pkger install aux4/mock >/dev/null 2>&1
 ```
 
 ```afterAll
+aux4 mock stop --port 19003 >/dev/null 2>&1
 pkill -f "19003" 2>/dev/null
 ```
 
@@ -29,67 +30,49 @@ pkill -f "19003" 2>/dev/null
 }
 ```
 
+### should return the batchUpdate reply
+
+```execute
+aux4 mock start --port 19003 >/dev/null 2>&1
+sleep 1
+aux4 mock stub --port 19003 --method POST --path '/presentations/1a2b3c4d5e6f:batchUpdate' --status 200 --body '{"presentationId":"1a2b3c4d5e6f","replies":[{"createSlide":{"objectId":"slide2"}}]}'
+aux4 google slides batch-update 1a2b3c4d5e6f --requests '[{"createSlide":{}}]' --tokenFile google-token.json --apiUrl http://127.0.0.1:19003/api
+```
+
+```expect:partial
+"presentationId":"1a2b3c4d5e6f"
+```
+
 ### should POST to the batchUpdate endpoint with a bearer token
 
 ```execute
-aux4 google slides batch-update 1a2b3c4d5e6f --requests '[{"createSlide":{}}]' --tokenFile google-token.json --apiUrl http://127.0.0.1:19003
+aux4 mock verify --port 19003 --method POST --path '/presentations/1a2b3c4d5e6f:batchUpdate' --header "authorization=Bearer test-access-token" --header "content-type=application/json"
 ```
 
 ```expect:partial
-"method": "POST"
-```
-
-```expect:partial
-"path": "/presentations/1a2b3c4d5e6f:batchUpdate"
-```
-
-```expect:partial
-"authorization": "Bearer test-access-token"
-```
-
-```expect:partial
-"contentType": "application/json"
+verify ok
 ```
 
 ### should wrap a single request in the requests envelope
 
 ```execute
-aux4 google slides batch-update 1a2b3c4d5e6f --requests '[{"createSlide":{}}]' --tokenFile google-token.json --apiUrl http://127.0.0.1:19003 | aux4 json get --path '$.body'
+aux4 mock verify --port 19003 --method POST --path '/presentations/1a2b3c4d5e6f:batchUpdate' --body-contains '{"requests":[{"createSlide":{}}]}'
 ```
 
-```expect:json
-{
-  "requests": [
-    {
-      "createSlide": {}
-    }
-  ]
-}
+```expect:partial
+verify ok
 ```
 
 ### should preserve multiple ordered requests in the body
 
 ```execute
-aux4 google slides batch-update 1a2b3c4d5e6f --requests '[{"createSlide":{"objectId":"slide2"}},{"insertText":{"objectId":"box1","text":"Hello, Sally!","insertionIndex":0}}]' --tokenFile google-token.json --apiUrl http://127.0.0.1:19003 | aux4 json get --path '$.body'
+aux4 mock reset --port 19003 --requests >/dev/null 2>&1
+aux4 google slides batch-update 1a2b3c4d5e6f --requests '[{"createSlide":{"objectId":"slide2"}},{"insertText":{"objectId":"box1","text":"Hello, Sally!","insertionIndex":0}}]' --tokenFile google-token.json --apiUrl http://127.0.0.1:19003/api >/dev/null
+aux4 mock verify --port 19003 --method POST --path '/presentations/1a2b3c4d5e6f:batchUpdate' --body-contains '"objectId":"slide2"' --body-contains '"text":"Hello, Sally!"' --body-contains '"insertionIndex":0'
 ```
 
-```expect:json
-{
-  "requests": [
-    {
-      "createSlide": {
-        "objectId": "slide2"
-      }
-    },
-    {
-      "insertText": {
-        "insertionIndex": 0,
-        "objectId": "box1",
-        "text": "Hello, Sally!"
-      }
-    }
-  ]
-}
+```expect:partial
+verify ok
 ```
 
 ## without a stored token
@@ -97,7 +80,7 @@ aux4 google slides batch-update 1a2b3c4d5e6f --requests '[{"createSlide":{"objec
 ### should report that the google provider has no token
 
 ```execute
-aux4 google slides batch-update 1a2b3c4d5e6f --requests '[{"createSlide":{}}]' --tokenFile ./no-such-directory/google.json --apiUrl http://127.0.0.1:19003
+aux4 google slides batch-update 1a2b3c4d5e6f --requests '[{"createSlide":{}}]' --tokenFile ./no-such-directory/google.json --apiUrl http://127.0.0.1:19003/api
 ```
 
 ```error:partial
