@@ -1,7 +1,7 @@
 {
   "scope": "community",
   "name": "google-slides",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Commands to create, read and edit Google Slides presentations using the Slides API",
   "license": "MIT",
   "tags": [
